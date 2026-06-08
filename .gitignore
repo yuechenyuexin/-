@@ -1,0 +1,113 @@
+# =========================
+# 环境与密钥（切勿提交）
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+
+# =========================
+# 虚拟环境
+# =========================
+.venv/
+venv/
+ENV/
+env/
+
+# =========================
+# IDE / 编辑器
+# =========================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# =========================
+# 操作系统
+# =========================
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+
+# =========================
+# RAG 运行时数据（本地生成，体积大）
+# =========================
+chroma_db/*
+!chroma_db/.gitkeep
+chunks.pkl
+*.pkl
+*.pickle
+
+# =========================
+# 项目私有文档（不上传）
+# =========================
+REFACTOR_PLAN.md
+
+# =========================
+# 日志与评估输出
+# =========================
+*.log
+log_test.txt
+evaluate/baseline_results.json
+evaluate/eval_results.txt
+
+# =========================
+# 模型缓存（Hugging Face / PyTorch）
+# =========================
+.cache/
+huggingface/
+models/
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+
+# =========================
+# Jupyter
+# =========================
+.ipynb_checkpoints/
+*.ipynb_checkpoints

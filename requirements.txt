@@ -1,0 +1,38 @@
+# =========================
+# Web 服务
+# =========================
+fastapi>=0.115.12
+uvicorn[standard]>=0.34.2
+
+# =========================
+# LangChain 生态
+# =========================
+langchain>=0.3.24
+langchain-community>=0.3.23
+langchain-openai>=0.3.12
+langchain-chroma>=0.2.3
+langchain-text-splitters>=0.3.8
+
+# =========================
+# 文档加载与检索
+# =========================
+pypdf>=5.4.0
+rank-bm25>=0.2.2
+jieba>=0.42.1
+
+# =========================
+# Rerank（CrossEncoder，首次运行会从 Hugging Face 下载模型）
+# =========================
+sentence-transformers>=5.4.0
+
+# =========================
+# 配置与数据校验
+# =========================
+python-dotenv>=1.0.1
+pydantic>=2.11.2
+
+# =========================
+# PyTorch（Reranker 需要；默认 pip 安装为 CPU 版）
+# 如需 GPU 加速，请按官方说明单独安装 CUDA 版本，例如：
+#   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+# =========================
