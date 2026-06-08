@@ -1,50 +1,85 @@
 from typing import Dict, Optional
 
 from app.core.cache import semantic_cache
-from app.core.conversation import conversation_manager
 from app.core.intent import detect_intent
 from app.core.llm import llm
 from app.core.reranker import rerank_documents
-from app.core.retriever import multi_query_retrieve
+from app.core.retriever import hydrate_chunks, multi_query_retrieve
 from app.utils.logger import log_info
 
+CHITCHAT_ANSWER = (
+    "抱歉哥们，咱目前只是知识库的助手，查查产品结构相关的问题，"
+    "比如螺丝为什么滑牙之类的，问知识库外的我也就会这句，没办法，设定是这样的"
+)
+CLARIFY_ANSWER = "能描述的更仔细具体些吗？学术些我也能听懂"
 
-def chat_with_rag(query: str, session_id: str = "default") -> Dict:
-    """生成带溯源的完整答案"""
-    log_info(f"收到用户消息 [会话{session_id[-6:]}: {query}")
 
-    conversation_manager.add_message(session_id, "user", query)
+def _history_str(history: list[dict]) -> str:
+    return "\n".join([f"{msg['role']}: {msg['content']}" for msg in history])
 
+
+def _build_sources_and_context(retrieved_docs: list) -> tuple[list, str]:
+    context_part = []
+    sources = []
+    for i, doc in enumerate(retrieved_docs):
+        filename = doc.metadata.get("filename", "未知")
+        page = doc.metadata.get("page", "未知页码")
+        if page != "未知页码":
+            page = int(page) + 1
+        context_part.append(f"【来源{i + 1}】的文件：{filename}（第{page}页 \n{doc.page_content}")
+        sources.append({
+            "chunk_id": doc.metadata.get("chunk_id"),
+            "file": filename,
+            "page": page,
+        })
+    return sources, "\n\n---\n\n".join(context_part)
+
+
+def step_cache_or_intent(query: str, session_id: str) -> Dict:
+    """步骤 1：语义缓存 + 意图识别（可短路）"""
     if semantic_cache is not None:
         cached_result = semantic_cache.get(session_id, query)
         if cached_result:
             log_info("命中语义缓存，直接返回")
-            conversation_manager.add_message(session_id, "assistant", cached_result["answer"])
-            return cached_result
-        log_info("未查询到相关问题缓存")
+            cached = dict(cached_result)
+            cached.setdefault("intent", "knowledge")
+            return {"early_result": cached, "route": "done"}
 
     intent = detect_intent(query)
-
     if intent == "chitchat":
-        answer = {
-            "query": query,
-            "answer": "抱歉哥们，咱目前只是知识库的助手，查查产品结构相关的问题，比如螺丝为什么滑牙之类的，问知识库外的我也就会这句，没办法，设定是这样的",
-            "sources": "这个回答不了",
+        return {
+            "early_result": {
+                "query": query,
+                "answer": CHITCHAT_ANSWER,
+                "sources": "这个回答不了",
+                "filter": None,
+                "intent": "chitchat",
+            },
+            "route": "done",
         }
-        conversation_manager.add_message(session_id, "assistant", answer["answer"])
-        return answer
-
     if intent == "clarify":
-        answer = {
-            "query": query,
-            "answer": "能描述的更仔细具体些吗？学术些我也能听懂",
-            "sources": "这个没来源，先问问",
+        return {
+            "early_result": {
+                "query": query,
+                "answer": CLARIFY_ANSWER,
+                "sources": "这个没来源，先问问",
+                "filter": None,
+                "intent": "clarify",
+            },
+            "route": "done",
         }
-        conversation_manager.add_message(session_id, "assistant", answer["answer"])
-        return answer
 
-    history = conversation_manager.get_history(session_id)
-    history_str = "\n".join([f"{msg['role']}: {msg['content']}" for msg in history])
+    return {"route": "knowledge", "intent": "knowledge"}
+
+
+def step_retrieve(
+    query: str,
+    history: list[dict],
+    *,
+    history_str: Optional[str] = None,
+) -> Dict:
+    """步骤 2：上下文补全 + 检索 + Rerank"""
+    history_str = history_str if history_str is not None else _history_str(history)
 
     if history:
         rewrite_query_prompt = f"""
@@ -56,26 +91,40 @@ def chat_with_rag(query: str, session_id: str = "default") -> Dict:
     else:
         final_query = query
 
-    candidates = multi_query_retrieve(final_query)
+    candidates, filter_context = multi_query_retrieve(
+        final_query,
+        history=history_str if history else None,
+    )
     candidate_docs = [doc for doc, score in candidates]
-    retrieved_docs = rerank_documents(query, candidate_docs)
+    retrieved_docs = rerank_documents(query, candidate_docs, filter_context=filter_context)
+    sources, context = _build_sources_and_context(retrieved_docs)
+    chunk_ids = [doc.metadata.get("chunk_id") for doc in retrieved_docs if doc.metadata.get("chunk_id")]
 
-    context_part = []
-    sources = []
-    for i, doc in enumerate(retrieved_docs):
-        filename = doc.metadata.get("filename", "未知")
-        page = doc.metadata.get("page", "未知页码")
-        if page != "未知页码":
-            page = int(page) + 1
+    return {
+        "final_query": final_query,
+        "history_str": history_str,
+        "sources": sources,
+        "context": context,
+        "chunk_ids": chunk_ids,
+        "filter": filter_context.to_dict(),
+        "filter_context": filter_context,
+    }
 
-        context_part.append(f"【来源{i + 1}】的文件：{filename}（第{page}页 \n{doc.page_content}")
-        sources.append({
-            "chunk_id": doc.metadata.get("chunk_id"),
-            "file": filename,
-            "page": page,
-        })
 
-    context = "\n\n---\n\n".join(context_part)
+def step_generate(
+    query: str,
+    history_str: str,
+    context: str,
+    sources: list,
+    filter_payload: Optional[dict],
+    *,
+    session_id: str = "default",
+    chunk_ids: Optional[list[str]] = None,
+) -> Dict:
+    """步骤 3：LLM 生成答案"""
+    if not context and chunk_ids:
+        docs = hydrate_chunks(chunk_ids)
+        sources, context = _build_sources_and_context(docs)
 
     prompt = f"""  
         你是一个专业的技术支持助手。请严格依据参考资料回答问题，禁止编造。  
@@ -91,38 +140,48 @@ def chat_with_rag(query: str, session_id: str = "default") -> Dict:
         问题：{query}
         答案："""
 
-    response = llm.invoke(prompt)
-    answer_text = response.content
-
-    the_result = {
+    answer_text = llm.invoke(prompt).content
+    result = {
         "query": query,
         "answer": answer_text,
         "sources": sources,
+        "filter": filter_payload,
+        "intent": "knowledge",
     }
 
-    conversation_manager.add_message(session_id, "assistant", answer_text)
-
     if semantic_cache is not None:
-        semantic_cache.set(session_id, query, the_result)
+        semantic_cache.set(session_id, query, result)
 
-    return the_result
+    return result
 
 
-if __name__ == "__main__":
-    test_question = "螺丝滑牙的原因是什么？"
-    result = chat_with_rag(test_question)
+def run_rag_pipeline(
+    query: str,
+    session_id: str = "default",
+    history: list[dict] | None = None,
+) -> Dict:
+    """核心 RAG 流程（供 LangGraph 节点调用）"""
+    history = history or []
 
-    print("\n" + "=" * 80)
-    print(f"测试问题：{result['query']}")
-    print("=" * 80)
-    print(f"\n模型生成答案：\n{result['answer']}")
+    gate = step_cache_or_intent(query, session_id)
+    if gate.get("early_result"):
+        return gate["early_result"]
 
-    print("\n" + "-" * 80)
-    print("答案溯源来源（引用文档）：")
-    print("-" * 80)
-    for index, source in enumerate(result["sources"], 1):
-        print(f"【来源{index}】")
-        print(f"文档切片ID:{source['chunk_id']}")
-        print(f"文档名字：{source['file']}")
-        print(f"页码：第{source['page']}页")
-        print("-" * 40)
+    log_info("未查询到相关问题缓存")
+    retrieved = step_retrieve(query, history)
+    return step_generate(
+        query,
+        retrieved["history_str"],
+        retrieved["context"],
+        retrieved["sources"],
+        retrieved["filter"],
+        session_id=session_id,
+        chunk_ids=retrieved["chunk_ids"],
+    )
+
+
+def chat_with_rag(query: str, session_id: str = "default") -> Dict:
+    """Legacy 回退：无 Checkpointer 写入，仅单轮/无上下文"""
+    log_info(f"[Legacy] 收到用户消息 [会话{session_id[-6:]}: {query}")
+    result = run_rag_pipeline(query, session_id=session_id, history=[])
+    return {k: v for k, v in result.items() if k != "intent"}

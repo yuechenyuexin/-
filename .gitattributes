@@ -4,6 +4,9 @@
 # 二进制文件不做换行转换
 *.pdf binary
 *.pkl binary
+*.db binary
+*.sqlite binary
+*.sqlite3 binary
 *.png binary
 *.jpg binary
 *.jpeg binary

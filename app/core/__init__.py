@@ -1,30 +1,14 @@
+"""Core RAG 模块。避免在包初始化时加载 retriever/generator（防止重建索引时 Chroma 文件锁）。"""
+
 from .config import (
-    DOCS_DIR,
     CHROMA_DIR,
-    CHUNK_SIZE,
     CHUNK_OVERLAP,
-    REBUILD_VECTORSTORE,
+    CHUNK_SIZE,
+    DOCS_DIR,
     K,
-    TEMPERATURE
+    REBUILD_VECTORSTORE,
+    TEMPERATURE,
 )
-
-from .generator import(
-    chat_with_rag
-)
-
-
-from .loader import (
-    load_documents
-)
-
-from .retriever import (
-    hybrid_search
-)
-
-from .vectorstore import (
-    init_vectorstore
-)
-
 
 __all__ = [
     "DOCS_DIR",
@@ -34,8 +18,4 @@ __all__ = [
     "REBUILD_VECTORSTORE",
     "K",
     "TEMPERATURE",
-    "chat_with_rag",
-    "load_documents",
-    "hybrid_search",
-    "init_vectorstore"
 ]

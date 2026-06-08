@@ -1,0 +1,20 @@
+# 文档级 metadata 人工维护（filename 须与 docs/ 下 PDF 文件名完全一致）
+
+documents:
+  - filename: "塑胶件设计指南与缺陷规避手册.pdf"
+    doc_category: design_spec
+    product_domain: plastic_part
+    material_types: "PP,ABS,PC,PA,PA-GF,PE,PVC"
+    doc_title: "塑胶件设计指南与缺陷规避手册"
+    doc_version: "v1.0"
+    language: zh
+    chunk_strategy: heading_aware
+
+  - filename: "自攻螺丝锁滑牙的原因及解决措施.pdf"
+    doc_category: defect_analysis
+    product_domain: assembly
+    material_types: "PP,ABS,PC,PA,PA-GF,PE,PVC"
+    doc_title: "自攻螺丝锁滑牙的原因及解决措施"
+    doc_version: "v1.0"
+    language: zh
+    chunk_strategy: default

@@ -16,3 +16,22 @@ class AnswerResponse(BaseModel):
     answer: str
     sources: list | dict | str | None
     session_id: Optional[str] = None
+    filter: Optional[dict] = None
+
+
+class SessionMessage(BaseModel):
+    role: str
+    content: str
+
+
+class SessionHistoryResponse(BaseModel):
+    session_id: str
+    messages: list[SessionMessage]
+    last_intent: Optional[str] = None
+    message_count: int = 0
+
+
+class SessionDeleteResponse(BaseModel):
+    session_id: str
+    deleted: bool
+    cache_entries_cleared: int = 0

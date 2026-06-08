@@ -81,6 +81,15 @@ chunks.pkl
 *.pkl
 *.pickle
 
+# LangGraph Checkpointer（SQLite 会话库）
+data/*
+!data/.gitkeep
+
+# =========================
+# 索引 / Metadata 质检报告（本地生成）
+# =========================
+metadata_qa_report.json
+
 # =========================
 # 项目私有文档（不上传）
 # =========================
@@ -93,6 +102,9 @@ REFACTOR_PLAN.md
 log_test.txt
 evaluate/baseline_results.json
 evaluate/eval_results.txt
+evaluate/phase2_filter_metrics.json
+evaluate/monthly_report.json
+evaluate/monthly_report.html
 
 # =========================
 # 模型缓存（Hugging Face / PyTorch）

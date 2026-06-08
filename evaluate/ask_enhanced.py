@@ -20,11 +20,11 @@ def enhanced_answer(
     multi_query_n: int = 4,
     hybrid_k: int | None = None,
 ) -> str:
-    candidates = multi_query_retrieve(query, n=multi_query_n, k=hybrid_k)
+    candidates, filter_context = multi_query_retrieve(query, n=multi_query_n, k=hybrid_k)
     candidate_docs = [doc for doc, score in candidates]
 
     # Rerank 传入的是doc的列表
-    retrieved_docs = rerank_documents(query, candidate_docs)
+    retrieved_docs = rerank_documents(query, candidate_docs, filter_context=filter_context)
 
     context_part = []
     sources = []

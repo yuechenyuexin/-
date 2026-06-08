@@ -91,6 +91,14 @@ class MemoryCache:
         if len(self.cache) > CACHE_MAX_SIZE:
             self.cache.popitem(last=False)
 
+    def clear_session(self, session_id: str) -> int:
+        """清除指定 session 的全部缓存条目"""
+        prefix = f"{session_id}:"
+        keys = [key for key in self.cache if key.startswith(prefix)]
+        for key in keys:
+            self.cache.pop(key, None)
+        return len(keys)
+
 
 if CACHE_ENABLED:
     semantic_cache = MemoryCache()
